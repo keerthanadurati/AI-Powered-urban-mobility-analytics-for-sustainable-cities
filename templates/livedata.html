@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Smart City Dashboard</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css"/>
+<link rel="stylesheet" href="https://maxcdn.bootstrapcdn.com/bootstrap/4.0.0/css/bootstrap.min.css"/>
+<style>
+body {
+    font-family: Arial;
+    margin: 0;
+    background: #f4f7fb;
+}
+h1 {
+    text-align: center;
+    background: #2c3e50;
+    color: white;
+    padding: 15px;
+}
+#map {
+    height: 400px;
+    margin: 20px;
+    border-radius: 10px;
+}
+.input-box {
+    text-align: center;
+    margin: 20px;
+}
+.input-box input {
+    padding: 10px;
+    margin: 5px;
+    width: 200px;
+}
+.input-box button {
+    padding: 10px 20px;
+    background: #2980b9;
+    color: white;
+    border: none;
+    cursor: pointer;
+    border-radius: 5px;
+}
+.cards {
+    display: flex;
+    justify-content: space-around;
+    margin: 20px;
+    flex-wrap: wrap;
+}
+.card {
+    background: white;
+    padding: 20px;
+    width: 22%;
+    border-radius: 10px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    text-align: center;
+    margin-bottom: 10px;
+}
+.value {
+    font-size: 22px;
+    font-weight: bold;
+    color: #2980b9;
+}
+.info-box {
+    width: 90%;
+    margin: 20px auto;
+    background: white;
+    padding: 15px;
+    border-radius: 10px;
+    text-align: center;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+}
+.location-title {
+    font-size: 18px;
+    margin-bottom: 10px;
+}
+</style>
+</head>
+<body>
+
+<h1>🚦 Smart City Mobility Dashboard</h1>
+
+<!-- MAP -->
+<div id="map"></div>
+
+<!-- LOCATION -->
+<div class="input-box">
+    <div class="location-title">
+        📍 Current Location: <b id="currentLocation">Kukatpalli</b>
+    </div>
+    <input type="text" id="locationInput" placeholder="Change Location (e.g. Hyderabad)">
+    <button onclick="changeLocation()">Update Location</button>
+</div>
+
+<!-- ROUTE INPUT -->
+<div class="input-box">
+    <input type="text" id="source" placeholder="Enter Source">
+    <input type="text" id="destination" placeholder="Enter Destination">
+    <button onclick="findRoute()">Find Route</button>
+</div>
+
+<!-- CARDS -->
+<div class="cards">
+    <div class="card">
+        <h3>🚗 Traffic Time</h3>
+        <div class="value" id="traffic">--</div>
+    </div>
+    <div class="card">
+        <h3>🌫 AQI</h3>
+        <div class="value" id="aqi">--</div>
+    </div>
+    <div class="card">
+        <h3>🧠 Suggestion</h3>
+        <div class="value" id="suggestion">--</div>
+    </div>
+    <div class="card">
+        <h3>🌿 CO Level</h3>
+        <div class="value" id="co">--</div>
+    </div>
+</div>
+
+<!-- AQI INFO -->
+<div class="info-box">
+    <h3>🌫 Air Quality Explanation</h3>
+    <p id="aqiInfo">--</p>
+</div>
+
+<script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+<script>
+let map = L.map('map').setView([17.4948, 78.3996], 13);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap' }).addTo(map);
+
+let routeLine;
+let currentCity = "Kukatpalli";
+
+// =========================
+// LOAD SMART CITY DATA
+// =========================
+function loadData(city=currentCity){
+    fetch(`/smart_city?city=${city}`)
+    .then(res=>res.json())
+    .then(data=>{
+        document.getElementById("aqi").innerText = data.aqi || "--";
+        document.getElementById("co").innerText = data.co || "--";
+        document.getElementById("suggestion").innerText = data.suggestion || "--";
+        document.getElementById("aqiInfo").innerText = `CO Level: ${data.co} | AQI: ${data.aqi}`;
+    })
+    .catch(err=>console.error(err));
+}
+
+// =========================
+// CHANGE LOCATION
+// =========================
+function changeLocation(){
+    let loc = document.getElementById("locationInput").value;
+    if(!loc){ alert("Enter location"); return; }
+    currentCity = loc;
+    document.getElementById("currentLocation").innerText = loc;
+    loadData(loc);
+}
+
+// =========================
+// FIND ROUTE
+// =========================
+async function findRoute(){
+    const source = document.getElementById("source").value;
+    const destination = document.getElementById("destination").value;
+    if(!source || !destination){ alert("Enter source & destination"); return; }
+
+    try{
+        const res = await fetch(`/route?source=${source}&destination=${destination}`);
+        const data = await res.json();
+
+        if(data.error){ alert(data.error); return; }
+
+        if(routeLine) map.removeLayer(routeLine);
+
+        routeLine = L.polyline(data.coordinates, { color: data.color, weight: 5 }).addTo(map);
+        map.fitBounds(routeLine.getBounds());
+
+        L.marker(data.coordinates[0]).addTo(map).bindPopup("Source");
+        L.marker(data.coordinates[data.coordinates.length-1]).addTo(map).bindPopup("Destination");
+
+        document.getElementById("traffic").innerText = data.duration;
+        document.getElementById("co").innerText = data.co;
+
+    } catch(err){
+        alert("Route fetch error");
+        console.error(err);
+    }
+}
+
+// =========================
+// INIT
+// =========================
+loadData();
+setInterval(()=>loadData(currentCity), 30000);
+
+</script>
+</body>
+</html>

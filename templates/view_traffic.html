@@ -1,0 +1,33 @@
+<tbody>
+    {% if traffic_data %}
+        {% for data in traffic_data %}
+        <tr>
+            <td>{{ data.location }}</td>
+            <td>{{ data.vehicle_count }}</td>
+            <td>{{ data.density }}</td>
+            <td>{{ data.speed }} km/h</td>
+            <td>
+                {% if data.signal == "Green" %}
+                    <span style="color:green; font-weight:bold;">Green</span>
+                {% elif data.signal == "Red" %}
+                    <span style="color:red; font-weight:bold;">Red</span>
+                {% else %}
+                    <span style="color:orange; font-weight:bold;">Yellow</span>
+                {% endif %}
+            </td>
+            <td>{{ data.timestamp }}</td>
+            <td>
+                <img src="{{ url_for('display_image', filename=data.image) }}"
+                     class="img-thumbnail"
+                     style="height: 75px; width: 95px;">
+            </td>
+        </tr>
+        {% endfor %}
+    {% else %}
+        <tr>
+            <td colspan="7" style="text-align:center; color:red;">
+                No traffic data available
+            </td>
+        </tr>
+    {% endif %}
+</tbody>
